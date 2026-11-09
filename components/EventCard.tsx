@@ -1,6 +1,9 @@
-import Link from "next/link";
+'use client';
 
+import Link from "next/link";
 import Image from 'next/image';
+import posthog from "posthog-js";
+import { posthogLog } from "@/lib/posthog-logs";
 
 interface Props {
     title: string
@@ -12,8 +15,15 @@ interface Props {
 }
 
 const EventCard = ({ title, image, slug, location, time, date}: Props) => {
+    const handleEventSelect = () => {
+        if (process.env.NEXT_PUBLIC_POSTHOG_KEY && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+            posthog.capture("event_selected", { event_slug: slug });
+            posthogLog.info("Featured event selected", { event_slug: slug });
+        }
+    };
+
     return (
-        <Link href={`/events/${slug}`} id="event-card"> {/*slug is here so it can be pointed to */}
+        <Link href={`/events/${slug}`} id="event-card" onClick={handleEventSelect}> {/*slug is here so it can be pointed to */}
             <Image src={image} alt={title} width={410} height={410} className="poster" />
 
             <div className="flex flex-row gap-2">
