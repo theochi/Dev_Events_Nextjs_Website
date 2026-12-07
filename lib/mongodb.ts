@@ -7,19 +7,6 @@ const cached: {
   promise: Promise<typeof mongoose> | null;
 } = { conn: null, promise: null };
 
-// Fallback URI when the environment variable is not set (e.g., local development).
-const MONGODB_URI = process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/nextjs_app";
-
-/**
- * Validate that a MongoDB connection string is provided.
- * In production, always supply `MONGODB_URI` through environment variables.
- */
-if (!process.env.MONGODB_URI) {
-  console.warn(
-    "⚠️  No MONGODB_URI environment variable found. Falling back to the default local connection string."
-  );
-}
-
 /**
  * Configure common connection options shared across environments.
  *
@@ -50,13 +37,13 @@ async function dbConnect(): Promise<typeof mongoose> {
     return cached.conn;
   }
 
-  // Throw if the URI is somehow empty at runtime.
-  if (!MONGODB_URI) {
-    throw new Error("MONGODB_URI is not defined. Set it in your environment variables.");
-  }
-
   // First call: create the connection and cache the promise so parallel callers share it.
   if (!cached.promise) {
+    const MONGODB_URI = process.env.MONGODB_URI;
+    if (!MONGODB_URI) {
+      throw new Error("Please define the MONGODB_URI environment variable inside .env.local");
+    }
+
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((result) => {
       // Store the resolved connection for future calls.
       cached.conn = result;

@@ -42,11 +42,38 @@ function toSlug(title: string): string {
  * Accepts common formats like DD/MM/YYYY, MM-DD-YYYY, or already-ISO strings.
  */
 function normalizeDate(dateStr: string): string {
-  const date = new Date(dateStr);
-  if (isNaN(date.getTime())) {
+  const input = dateStr.trim();
+  const dayFirstMatch = input.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  const monthFirstMatch = input.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  const isoMatch = input.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+  let year: number;
+  let month: number;
+  let day: number;
+
+  if (dayFirstMatch) {
+    day = Number(dayFirstMatch[1]);
+    month = Number(dayFirstMatch[2]);
+    year = Number(dayFirstMatch[3]);
+  } else if (monthFirstMatch) {
+    month = Number(monthFirstMatch[1]);
+    day = Number(monthFirstMatch[2]);
+    year = Number(monthFirstMatch[3]);
+  } else if (isoMatch) {
+    year = Number(isoMatch[1]);
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  } else {
     throw new Error(`Invalid date format: "${dateStr}". Use ISO format (YYYY-MM-DD).`);
   }
-  return date.toISOString().split("T")[0];
+
+  const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1]) {
+    throw new Error(`Invalid date format: "${dateStr}". Use ISO format (YYYY-MM-DD).`);
+  }
+
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 /**
@@ -55,7 +82,7 @@ function normalizeDate(dateStr: string): string {
  */
 function normalizeTime(timeStr: string): string {
   // Strip timezone suffixes (e.g., "PST", "EST", "SGT")
-  const cleaned = timeStr.replace(/\s*[A-Z]{2,4}$/i, "").trim();
+  const cleaned = timeStr.trim().replace(/\s+(?!AM\b|PM\b)[A-Z]{2,4}$/i, "").trim();
 
   const match = cleaned.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
   if (!match) {
@@ -64,6 +91,11 @@ function normalizeTime(timeStr: string): string {
 
   const [, hoursStr, minutes, period] = match;
   let hours = parseInt(hoursStr, 10);
+  const minute = parseInt(minutes, 10);
+
+  if (minute > 59 || (period ? hours < 1 || hours > 12 : hours > 23)) {
+    throw new Error(`Invalid time format: "${timeStr}". Use HH:MM or HH:MM AM/PM.`);
+  }
 
   // Convert 12-hour to 24-hour format
   if (period) {
